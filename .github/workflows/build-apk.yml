@@ -43,3 +43,5 @@ jobs:
           name: Cầu Nguyện & Cảm Tạ (APK)
           body: Tải file `CauNguyenCamTa.apk` bên dưới để cài đặt trên điện thoại Android.
           files: app/build/outputs/apk/debug/CauNguyenCamTa.apk
+          make_latest: true
+          overwrite_files: true
