@@ -76,6 +76,20 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("open_player", false)) {
+            triggerWebPlayer()
+        }
+    }
+
+    private fun triggerWebPlayer() {
+        webView.post {
+            webView.evaluateJavascript("window.onAlarmTrigger && window.onAlarmTrigger();", null)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
