@@ -968,13 +968,13 @@
             <span id="gratitudeDate"></span>
           </div>
 
-          <div class="part-label">🙏 <span id="part1TitleDisplay">Phần 1 · Lời mở đầu</span></div>
+          <div class="part-label">🙏 <span id="part1TitleDisplay"></span></div>
           <textarea id="gratitudeOpening" style="min-height:54px;margin-top:3px;" placeholder="Cảm tạ Cha Mẹ trên trời vì...">Cảm tạ Cha Mẹ trên trời đã luôn yêu thương và dẫn dắt con hôm nay.</textarea>
 
-          <div class="part-label">📜 <span id="part2TitleDisplay">Phần 2 · Lời Giáo Huấn của Mẹ (trích nguyên văn)</span></div>
+          <div class="part-label">📜 <span id="part2TitleDisplay"></span></div>
           <div class="part-quote-box" id="selectedTeachingQuote">Hãy quay bánh xe phía trên để chọn 1 lời giáo huấn...</div>
 
-          <div class="part-label">🌿 <span id="part3TitleDisplay">Phần 3 · Cảm nghĩ / Hương khí</span></div>
+          <div class="part-label">🌿 <span id="part3TitleDisplay"></span></div>
           <textarea id="gratitudeReflection" style="min-height:76px;margin-top:3px;" placeholder="Viết suy nghĩ, sự ăn năn, lòng biết ơn và quyết tâm thực hành lời giáo huấn của bạn..."></textarea>
 
           <div class="gratitude-footer" style="gap:8px;">
@@ -1439,6 +1439,7 @@
       document.getElementById("groupAudioFileName").textContent = "2. " + state.groupAudioName;
     }
 
+    audioInput.addEventListener("click", () => { if (window.AndroidBridge && window.AndroidBridge.setLastAudioTarget) window.AndroidBridge.setLastAudioTarget("private"); });
     audioInput.addEventListener("change", (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -1450,6 +1451,7 @@
       showToast("Đã chọn bài cầu nguyện riêng");
     });
 
+    groupAudioInput.addEventListener("click", () => { if (window.AndroidBridge && window.AndroidBridge.setLastAudioTarget) window.AndroidBridge.setLastAudioTarget("group"); });
     groupAudioInput.addEventListener("change", (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -1535,6 +1537,20 @@
       syncPlayerUI();
     }
 
+    window.onNativeAudioEnded = function(target) {
+      if (target === "private" && state.prayerMode === "group") {
+        if (window.AndroidBridge && window.AndroidBridge.playNativeAudio) {
+          activeTrack = 2;
+          syncPlayerUI();
+          window.AndroidBridge.playNativeAudio("group");
+        }
+      } else {
+        playerOverlay.classList.add("paused");
+        playPauseBtn.textContent = "▶";
+      }
+    };
+
+    // Wrap openPlayerBtn to also play saved native audio URI if WebView blob was cleared on restart
     document.getElementById("openPlayerBtn").addEventListener("click", () => {
       openPlayer(1);
       if (audioPlayer.src) {
@@ -1542,6 +1558,10 @@
         audioPlayer.currentTime = 0;
         audioPlayer.play().catch(() => {});
         syncPlayerUI();
+      } else if (window.AndroidBridge && window.AndroidBridge.getSavedAudioUri && window.AndroidBridge.getSavedAudioUri("private")) {
+        window.AndroidBridge.playNativeAudio("private");
+        playerOverlay.classList.remove("paused");
+        playPauseBtn.textContent = "⏸";
       } else {
         showToast("Hãy chọn bài nhạc trong tab Cài đặt để phát");
       }
@@ -1810,16 +1830,12 @@
         : "(Chưa quay chọn giáo huấn)";
       const reflection = gReflection.value.trim();
       const t = getPartTitles();
+      const fmtPart = (emoji, title, body) => title ? `${emoji} ${title}\n${body}` : `${emoji} ${body}`;
       return [
-        `🙏 ${t.p1}`,
-        opening,
-        ``,
-        `📜 ${t.p2}`,
-        teaching,
-        ``,
-        `🌿 ${t.p3}`,
-        reflection
-      ].join("\n");
+        fmtPart("🙏", t.p1, opening),
+        fmtPart("📜", t.p2, teaching),
+        fmtPart("🌿", t.p3, reflection)
+      ].join("\n\n");
     }
 
     document.getElementById("copyGratitudeBtn").addEventListener("click", () => {
@@ -2105,16 +2121,13 @@
     updateImageLabels();
 
     // Customizable Gratitude 3-part titles (emoticons stay fixed)
-    const DEFAULT_PART_TITLES = {
-      p1: "Phần 1 · Lời mở đầu",
-      p2: "Phần 2 · Lời Giáo Huấn của Mẹ (trích nguyên văn)",
-      p3: "Phần 3 · Cảm nghĩ / Hương khí"
-    };
+    const DEFAULT_PART_TITLES = { p1: "", p2: "", p3: "" };
     function getPartTitles() {
+      const pt = state.partTitles || {};
       return {
-        p1: (state.partTitles && state.partTitles.p1) || DEFAULT_PART_TITLES.p1,
-        p2: (state.partTitles && state.partTitles.p2) || DEFAULT_PART_TITLES.p2,
-        p3: (state.partTitles && state.partTitles.p3) || DEFAULT_PART_TITLES.p3
+        p1: typeof pt.p1 === "string" ? pt.p1 : "",
+        p2: typeof pt.p2 === "string" ? pt.p2 : "",
+        p3: typeof pt.p3 === "string" ? pt.p3 : ""
       };
     }
     function applyPartTitles() {
@@ -2130,7 +2143,7 @@
       const key = ["p1", "p2", "p3"][idx];
       document.getElementById(id).addEventListener("input", (e) => {
         state.partTitles = getPartTitles();
-        state.partTitles[key] = e.target.value.trim() || DEFAULT_PART_TITLES[key];
+        state.partTitles[key] = e.target.value.trim();
         saveState();
         document.getElementById(`part${idx + 1}TitleDisplay`).textContent = state.partTitles[key];
       });
@@ -2184,6 +2197,8 @@
         groupAudioPlayer.pause();
         audioPlayer.currentTime = 0;
         audioPlayer.play().catch(() => {});
+      } else if (window.AndroidBridge && window.AndroidBridge.getSavedAudioUri && window.AndroidBridge.getSavedAudioUri("private")) {
+        window.AndroidBridge.playNativeAudio("private");
       }
       syncPlayerUI();
     };
@@ -2194,5 +2209,6 @@
     renderEditor();
     setInterval(() => { updateDates(); renderNextPrayer(); }, 30000);
   </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>

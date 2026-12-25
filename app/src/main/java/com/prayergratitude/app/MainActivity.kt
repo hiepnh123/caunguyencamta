@@ -21,6 +21,8 @@ import androidx.core.content.ContextCompat
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private var lastAudioTarget: String = "private"
+    private var activeMediaPlayer: android.media.MediaPlayer? = null
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -171,6 +173,19 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun setPrayerMode(mode: String) {
             val prefs = getSharedPreferences(PrayerAlarmScheduler.PREFS_NAME, MODE_PRIVATE)
+            val normalized = if (mode == "group") "group" else "private"
+            prefs.edit().putString(PrayerAlarmScheduler.KEY_PRAYER_MODE, normalized).apply()
+        }
+
+        @JavascriptInterface
+        fun pickAudioFile() {
+            runOnUiThread {
+                pickAudioLauncher.launch(arrayOf("audio/*"))
+            }
+        }
+    }
+}
+getSharedPreferences(PrayerAlarmScheduler.PREFS_NAME, MODE_PRIVATE)
             val normalized = if (mode == "group") "group" else "private"
             prefs.edit().putString(PrayerAlarmScheduler.KEY_PRAYER_MODE, normalized).apply()
         }
