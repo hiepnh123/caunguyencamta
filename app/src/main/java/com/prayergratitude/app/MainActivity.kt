@@ -185,3 +185,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+getSharedPreferences(PrayerAlarmScheduler.PREFS_NAME, MODE_PRIVATE)
+            val normalized = if (mode == "group") "group" else "private"
+            prefs.edit().putString(PrayerAlarmScheduler.KEY_PRAYER_MODE, normalized).apply()
+        }
+
+        @JavascriptInterface
+        fun pickAudioFile() {
+            runOnUiThread {
+                pickAudioLauncher.launch(arrayOf("audio/*"))
+            }
+        }
+    }
+}
